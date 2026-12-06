@@ -44,11 +44,14 @@ function free(bytes) {
     return qsTr("%1 free").arg(size(bytes))
 }
 
-// When it changed: the time for today, the date before that. A plugin's
-// items have no date.
-function when(date, localeName) {
+// When it changed: the time for today, the date before that; with
+// `withTime` (Show time in the sort menu), the date and time of every
+// item, as stamp() says it. A plugin's items have no date.
+function when(date, localeName, withTime) {
     if (!date || isNaN(date.getTime()))
         return ""
+    if (withTime)
+        return stamp(date, localeName)
     const locale = localeFor(localeName)
     const now = new Date()
     const today = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()

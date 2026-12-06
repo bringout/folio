@@ -279,6 +279,39 @@ private slots:
         QCOMPARE(object->property("summary").toString(), QString("Texte ・ 1,5\u00a0Ko"));
     }
 
+    void formatGivesEveryDateItsTimeWhenAsked()
+    {
+        // With Show time, an old file's date and today's both have their
+        // time, as the details say it; without it, the date before today
+        // and only the time today.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nimport \"Format.js\" as Format\n"
+                          "QtObject {\n"
+                          "    property var old: new Date(2025, 0, 10, 14, 5)\n"
+                          "    property var now: new Date()\n"
+                          "    property string oldPlain: Format.when(old, \"de-DE\")\n"
+                          "    property string oldTimed: Format.when(old, \"de-DE\", true)\n"
+                          "    property string oldStamp: Format.stamp(old, \"de-DE\")\n"
+                          "    property string nowPlain: Format.when(now, \"de-DE\")\n"
+                          "    property string nowTimed: Format.when(now, \"de-DE\", true)\n"
+                          "    property string nowStamp: Format.stamp(now, \"de-DE\")\n"
+                          "}",
+                          QUrl::fromLocalFile(QFINDTESTDATA("../src/Format.js")));
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        const QString oldPlain = object->property("oldPlain").toString();
+        const QString oldTimed = object->property("oldTimed").toString();
+        QVERIFY2(!oldPlain.isEmpty() && !oldPlain.contains("14:05"), qPrintable(oldPlain));
+        QCOMPARE(oldTimed, object->property("oldStamp").toString());
+        QVERIFY2(oldTimed.contains("14:05"), qPrintable(oldTimed));
+        QVERIFY2(oldTimed.contains(oldPlain.left(5)), qPrintable(oldTimed + " / " + oldPlain));
+        const QString nowTimed = object->property("nowTimed").toString();
+        QCOMPARE(nowTimed, object->property("nowStamp").toString());
+        QVERIFY2(nowTimed.size() > object->property("nowPlain").toString().size(),
+                 qPrintable(nowTimed + " / " + object->property("nowPlain").toString()));
+    }
+
     void englishCatalogMatchesTheSources()
     {
         // en.json is the source translators work from: every text the

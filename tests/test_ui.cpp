@@ -5901,6 +5901,48 @@ private slots:
         }
     }
 
+    // Show time (on by default): every date in the list has its time, in a
+    // column wide enough for it; turned off, the list dates as before.
+    void listDatesShowTheirTime()
+    {
+        QTemporaryDir dir;
+        const QString notesPath = dir.filePath("notes.txt");
+        write(notesPath, "x");
+        const QDateTime changed(QDate(2025, 1, 10), QTime(14, 5));
+        {
+            QFile file(notesPath);
+            QVERIFY(file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly));
+            QVERIFY(file.setFileTime(changed, QFileDevice::FileModificationTime));
+        }
+
+        FolioWindowFixture f(dir.path(), dir.path(), QStringLiteral("list"), QSize(1200, 640), 1);
+        QVERIFY(f.ready);
+        QVERIFY(f.window->property("dateTime").toBool());
+
+        const QLocale locale(f.translator.dateLocale());
+        const auto spaced = [](QString text) {
+            return text.replace(QChar(0x00a0), ' ').replace(QChar(0x202f), ' ');
+        };
+        const QString date = spaced(locale.toString(changed.date(), QLocale::ShortFormat));
+        const QString time = spaced(locale.toString(changed.time(), QLocale::ShortFormat));
+        const auto dateLabel = [&](const std::function<bool(const QString &)> &match) {
+            return findVisibleItem(f.pane, [&](QQuickItem *item) {
+                return item->inherits("QQuickText") && match(item->property("text").toString());
+            });
+        };
+
+        QQuickItem *label = nullptr;
+        QTRY_VERIFY((label = dateLabel([&](const QString &text) {
+            return text.contains(date) && text.contains(time);
+        })));
+        QTRY_VERIFY2(!label->property("truncated").toBool(),
+                     qPrintable(label->property("text").toString()));
+
+        f.window->setProperty("dateTime", false);
+        QTRY_VERIFY(dateLabel([&](const QString &text) { return text == date; }));
+        QVERIFY(!dateLabel([&](const QString &text) { return text.contains(date) && text.contains(time); }));
+    }
+
     void viewButtonsSortMenuAndKeyboardOrdering()
     {
         QTemporaryDir dir;
@@ -5954,14 +5996,15 @@ private slots:
         QVERIFY(!sortLoader->property("active").toBool());
 
         // 1. Opening SortMenu lazily populates all 5 sort orders + separator + Folders first
-        //    and checks the active order (with Folders first unchecked by default).
+        //    + Show time and checks the active order (with Folders first unchecked and
+        //    Show time checked by default).
         clickItem(f.window, sortBtn);
         QTRY_VERIFY(sortLoader->property("active").toBool());
         QObject *sortMenu = sortLoader->property("item").value<QObject *>();
         QVERIFY(sortMenu);
         QTRY_VERIFY(sortMenu->property("visible").toBool());
         QVERIFY(sortBtn->property("active").toBool());
-        QCOMPARE(sortMenu->property("count").toInt(), 7);
+        QCOMPARE(sortMenu->property("count").toInt(), 8);
 
         const QStringList expectedLabels{"Name", "Kind", "Newest", "Oldest", "Size"};
         for (int i = 0; i < expectedLabels.size(); ++i) {
@@ -5974,6 +6017,10 @@ private slots:
         QVERIFY(foldersFirstItem);
         QCOMPARE(foldersFirstItem->property("text").toString(), QStringLiteral("Folders first"));
         QVERIFY(!foldersFirstItem->property("checked").toBool());
+        QQuickItem *showTimeItem = menuItemAt(sortMenu, 7);
+        QVERIFY(showTimeItem);
+        QCOMPARE(showTimeItem->property("text").toString(), QStringLiteral("Show time"));
+        QVERIFY(showTimeItem->property("checked").toBool());
 
         // First open positions SortMenu cleanly above sortButton (never overlapping it).
         auto *firstBg = sortMenu->property("background").value<QQuickItem *>();
@@ -6033,6 +6080,19 @@ private slots:
         QTRY_VERIFY(!sortMenu->property("visible").toBool());
         QTRY_VERIFY(!f.backend->foldersFirst());
         QTRY_COMPARE(folderNames(), (QStringList{"beta.png", "gamma.txt", "zdir", "alpha.txt"}));
+
+        // "Show time" turns the window's dateTime off and back on.
+        QVERIFY(f.window->property("dateTime").toBool());
+        clickItem(f.window, sortBtn);
+        clickMenuItem(f.window, sortMenu, 7);
+        QTRY_VERIFY(!sortMenu->property("visible").toBool());
+        QTRY_VERIFY(!f.window->property("dateTime").toBool());
+        clickItem(f.window, sortBtn);
+        QTRY_VERIFY(sortMenu->property("visible").toBool());
+        QVERIFY(!menuItemAt(sortMenu, 7)->property("checked").toBool());
+        clickMenuItem(f.window, sortMenu, 7);
+        QTRY_VERIFY(!sortMenu->property("visible").toBool());
+        QTRY_VERIFY(f.window->property("dateTime").toBool());
 
         chooseFromMenu(3, QStringLiteral("oldest"), QStringLiteral("sort-oldest"), QStringLiteral("Oldest first"));
         QTRY_COMPARE(folderNames(), (QStringList{"alpha.txt", "zdir", "gamma.txt", "beta.png"}));
