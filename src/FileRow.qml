@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import Folio 1.0
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -50,10 +51,20 @@ Item {
     implicitHeight: Math.round(32 * zoom * theme.textScale)
 
     readonly property int metaWidth: Math.round(96 * theme.textScale)
+    // With the window's Show time on, every date has its time, and its
+    // column is as wide as the longest the language writes.
+    readonly property bool dateTime: !!ApplicationWindow.window && !!ApplicationWindow.window.dateTime
+    TextMetrics {
+        id: stampMetrics
+        font.family: theme.fontFamily
+        font.pixelSize: Math.round(12 * theme.textScale)
+        text: row.dateTime ? Format.stamp(new Date(2026, 11, 28, 23, 58), translator.dateLocale) : ""
+    }
+    readonly property int dateWidth: row.dateTime ? Math.max(metaWidth, Math.ceil(stampMetrics.advanceWidth) + 2) : metaWidth
     readonly property int leadingInset: row.tree ? 4 + row.depth * (Math.round(row.picture / 2) + 10) : 14
     readonly property int leadingWidth: leadingInset + (row.tree ? Math.round(18 * theme.textScale) + 4 : 0) + row.picture + 12
     readonly property int minWidthForSize: leadingWidth + 120 + (12 + metaWidth) + 14
-    readonly property int minWidthForDate: minWidthForSize + (24 + metaWidth)
+    readonly property int minWidthForDate: minWidthForSize + (24 + dateWidth)
 
     // The name always gets room: in a narrow window the date goes first,
     // then the size. (The icon says what kind a file is; there's no column
@@ -183,10 +194,10 @@ Item {
         }
         FolioText {
             visible: row.showDate
-            Layout.preferredWidth: row.metaWidth
+            Layout.preferredWidth: row.dateWidth
             Layout.leftMargin: 12
             horizontalAlignment: Text.AlignLeft
-            text: Format.when(row.modified, translator.dateLocale)
+            text: Format.when(row.modified, translator.dateLocale, row.dateTime)
             color: theme.secondaryForeground
             size: 12
             elide: Text.ElideRight

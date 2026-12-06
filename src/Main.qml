@@ -89,10 +89,15 @@ ApplicationWindow {
     onActiveChanged: if (active && activePane) activePane.paneBackend.keepWorkingDirectory()
     onActivePaneChanged: if (active && activePane) activePane.paneBackend.keepWorkingDirectory()
 
+    // The list's dates with their time (Show time in the sort menu); on
+    // unless folio.conf says dateTime=false.
+    property bool dateTime: true
+
     // Remembers the view between launches (~/.config/folio/folio.conf).
     Settings {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
+        property alias dateTime: win.dateTime
     }
 
     // Ctrl+Alt+N: a second pane on the right, starting where the active
