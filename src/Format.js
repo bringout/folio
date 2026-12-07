@@ -46,20 +46,31 @@ function free(bytes) {
 
 // When it changed: the time for today, the date before that; with
 // `withTime` (Show time in the sort menu), the date and time of every
-// item, as stamp() says it. A plugin's items have no date.
-function when(date, localeName, withTime) {
+// item, as stamp() says it. `dateFormat` is the window's dateFormat
+// (folio.conf [General] dateFormat, a Qt date format such as "dd.MM.yyyy",
+// its time then "HH:mm"); empty, the language's short form. A plugin's
+// items have no date.
+function when(date, localeName, withTime, dateFormat) {
     if (!date || isNaN(date.getTime()))
         return ""
     if (withTime)
-        return stamp(date, localeName)
+        return stamp(date, localeName, dateFormat)
     const locale = localeFor(localeName)
     const now = new Date()
     const today = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
+    if (dateFormat)
+        return today ? date.toLocaleTimeString(locale, timeFormat) : date.toLocaleDateString(locale, dateFormat)
     return spaced(today ? date.toLocaleTimeString(locale, QtQml.Locale.ShortFormat) : date.toLocaleDateString(locale, QtQml.Locale.ShortFormat))
 }
 
-// A date and time in the language's short form, as in the details.
-function stamp(date, localeName) {
+// The time beside a dateFormat date: 24-hour, hours and minutes padded.
+var timeFormat = "HH:mm"
+
+// A date and time as in the details: in `dateFormat` and timeFormat, or
+// with no dateFormat, in the language's short form.
+function stamp(date, localeName, dateFormat) {
+    if (dateFormat)
+        return date.toLocaleString(localeFor(localeName), dateFormat + " " + timeFormat)
     return spaced(date.toLocaleString(localeFor(localeName), QtQml.Locale.ShortFormat))
 }
 

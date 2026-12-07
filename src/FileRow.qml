@@ -54,13 +54,19 @@ Item {
     // With the window's Show time on, every date has its time, and its
     // column is as wide as the longest the language writes.
     readonly property bool dateTime: !!ApplicationWindow.window && !!ApplicationWindow.window.dateTime
+    // The window's dateFormat; with no window, the language's short form.
+    readonly property string dateFormat: ApplicationWindow.window && ApplicationWindow.window.dateFormat || ""
+    // With the time, or in a dateFormat, the column is as wide as the
+    // longest date written that way, and never narrower than the size's;
+    // a short-form date alone keeps upstream's width.
+    readonly property bool measuresDate: row.dateTime || row.dateFormat.length > 0
     TextMetrics {
         id: stampMetrics
         font.family: theme.fontFamily
         font.pixelSize: Math.round(12 * theme.textScale)
-        text: row.dateTime ? Format.stamp(new Date(2026, 11, 28, 23, 58), translator.dateLocale) : ""
+        text: row.measuresDate ? Format.when(new Date(2000, 11, 28, 23, 58), translator.dateLocale, row.dateTime, row.dateFormat) : ""
     }
-    readonly property int dateWidth: row.dateTime ? Math.max(metaWidth, Math.ceil(stampMetrics.advanceWidth) + 2) : metaWidth
+    readonly property int dateWidth: row.measuresDate ? Math.max(metaWidth, Math.ceil(stampMetrics.advanceWidth) + 2) : metaWidth
     readonly property int leadingInset: row.tree ? 4 + row.depth * (Math.round(row.picture / 2) + 10) : 14
     readonly property int leadingWidth: leadingInset + (row.tree ? Math.round(18 * theme.textScale) + 4 : 0) + row.picture + 12
     readonly property int minWidthForSize: leadingWidth + 120 + (12 + metaWidth) + 14
@@ -204,7 +210,7 @@ Item {
             Layout.preferredWidth: row.dateWidth
             Layout.leftMargin: 12
             horizontalAlignment: Text.AlignLeft
-            text: Format.when(row.modified, translator.dateLocale, row.dateTime)
+            text: Format.when(row.modified, translator.dateLocale, row.dateTime, row.dateFormat)
             color: theme.secondaryForeground
             size: 12
             elide: Text.ElideRight

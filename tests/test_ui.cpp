@@ -5902,7 +5902,9 @@ private slots:
     }
 
     // Show time (on by default): every date in the list has its time, in a
-    // column wide enough for it; turned off, the list dates as before.
+    // column wide enough for it; turned off, the list dates as before. Both
+    // in the window's dateFormat (dd.MM.yyyy by default, its time HH:mm),
+    // or with dateFormat empty, in the language's short form.
     void listDatesShowTheirTime()
     {
         QTemporaryDir dir;
@@ -5918,13 +5920,8 @@ private slots:
         FolioWindowFixture f(dir.path(), dir.path(), QStringLiteral("list"), QSize(1200, 640), 1);
         QVERIFY(f.ready);
         QVERIFY(f.window->property("dateTime").toBool());
+        QCOMPARE(f.window->property("dateFormat").toString(), QStringLiteral("dd.MM.yyyy"));
 
-        const QLocale locale(f.translator.dateLocale());
-        const auto spaced = [](QString text) {
-            return text.replace(QChar(0x00a0), ' ').replace(QChar(0x202f), ' ');
-        };
-        const QString date = spaced(locale.toString(changed.date(), QLocale::ShortFormat));
-        const QString time = spaced(locale.toString(changed.time(), QLocale::ShortFormat));
         const auto dateLabel = [&](const std::function<bool(const QString &)> &match) {
             return findVisibleItem(f.pane, [&](QQuickItem *item) {
                 return item->inherits("QQuickText") && match(item->property("text").toString());
@@ -5932,15 +5929,58 @@ private slots:
         };
 
         QQuickItem *label = nullptr;
+        QTRY_VERIFY((label = dateLabel([](const QString &text) { return text == QStringLiteral("10.01.2025 14:05"); })));
+        QTRY_VERIFY2(!label->property("truncated").toBool(),
+                     qPrintable(label->property("text").toString()));
+
+        f.window->setProperty("dateTime", false);
+        QTRY_VERIFY(dateLabel([](const QString &text) { return text == QStringLiteral("10.01.2025"); }));
+        QVERIFY(!dateLabel([](const QString &text) { return text.contains(QStringLiteral("14:05")); }));
+
+        // dateFormat= (empty): the language's short form, as upstream.
+        const QLocale locale(f.translator.dateLocale());
+        const auto spaced = [](QString text) {
+            return text.replace(QChar(0x00a0), ' ').replace(QChar(0x202f), ' ');
+        };
+        const QString date = spaced(locale.toString(changed.date(), QLocale::ShortFormat));
+        const QString time = spaced(locale.toString(changed.time(), QLocale::ShortFormat));
+        f.window->setProperty("dateFormat", QString());
+        QTRY_VERIFY(dateLabel([&](const QString &text) { return text == date; }));
+        f.window->setProperty("dateTime", true);
         QTRY_VERIFY((label = dateLabel([&](const QString &text) {
             return text.contains(date) && text.contains(time);
         })));
         QTRY_VERIFY2(!label->property("truncated").toBool(),
                      qPrintable(label->property("text").toString()));
+    }
 
-        f.window->setProperty("dateTime", false);
-        QTRY_VERIFY(dateLabel([&](const QString &text) { return text == date; }));
-        QVERIFY(!dateLabel([&](const QString &text) { return text.contains(date) && text.contains(time); }));
+    // The grid's tiles and the details write a file's date in the window's
+    // dateFormat too: the tile its date, the details its date and time.
+    void gridAndDetailsDatesFollowDateFormat()
+    {
+        QTemporaryDir dir;
+        const QString notesPath = dir.filePath("notes.txt");
+        write(notesPath, "x");
+        const QDateTime changed(QDate(2025, 1, 10), QTime(14, 5));
+        {
+            QFile file(notesPath);
+            QVERIFY(file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly));
+            QVERIFY(file.setFileTime(changed, QFileDevice::FileModificationTime));
+        }
+
+        FolioWindowFixture f(dir.path(), dir.path(), QStringLiteral("grid"), QSize(1200, 640), 1);
+        QVERIFY(f.ready);
+        const auto text = [&](QQuickItem *root, const std::function<bool(const QString &)> &match) {
+            return findVisibleItem(root, [&](QQuickItem *item) {
+                return item->inherits("QQuickText") && match(item->property("text").toString());
+            });
+        };
+        QTRY_VERIFY(text(f.pane, [](const QString &t) { return t.endsWith(QStringLiteral(" · 10.01.2025")); }));
+        QVERIFY(!text(f.pane, [](const QString &t) { return t.contains(QStringLiteral("14:05")); }));
+
+        f.window->setProperty("viewMode", QStringLiteral("columns"));
+        QTRY_COMPARE(f.pane->property("current").toMap().value("name").toString(), QStringLiteral("notes.txt"));
+        QTRY_VERIFY(text(f.window->contentItem(), [](const QString &t) { return t == QStringLiteral("10.01.2025 14:05"); }));
     }
 
     void viewButtonsSortMenuAndKeyboardOrdering()

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import Folio 1.0
 import QtQuick.Shapes
 import QtQuick.Effects
@@ -103,9 +104,11 @@ Item {
         lineHeight: 1.15
     }
 
-    // Size and when, quietly, under the name: "28.0 KB · 2:14 PM" today,
-    // "28.0 KB · 11/9/26" before; just the item count for a folder, the
-    // subtitle for a plugin's item.
+    // The window's dateFormat; with no window, the language's short form.
+    readonly property string dateFormat: ApplicationWindow.window && ApplicationWindow.window.dateFormat || ""
+    // Size and when, quietly, under the name: "28.0 KB · 14:14" today,
+    // "28.0 KB · 09.11.2026" before (in the window's dateFormat); just the
+    // item count for a folder, the subtitle for a plugin's item.
     FolioText {
         anchors.top: label.bottom
         anchors.topMargin: 3
@@ -118,7 +121,7 @@ Item {
             const size = tile.isDir ? Format.count(tile.itemCount) : Format.size(tile.size)
             // A folder's own date says little (it changes when anything in
             // it is added or removed), so only files show one.
-            const date = tile.isDir ? "" : Format.when(tile.modified, translator.dateLocale)
+            const date = tile.isDir ? "" : Format.when(tile.modified, translator.dateLocale, false, tile.dateFormat)
             return size && date ? qsTr("%1 · %2").arg(size).arg(date) : size || date
         }
         color: theme.secondaryForeground

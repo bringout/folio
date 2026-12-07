@@ -45,6 +45,9 @@ Rectangle {
     // A picture's size or a text's opening lines once they've been read off
     // the UI thread.
     readonly property var info: backend.details
+    // The window's dateFormat for Created, Modified and Deleted; with no
+    // window, the language's short form.
+    readonly property string dateFormat: ApplicationWindow.window && ApplicationWindow.window.dateFormat || ""
     // The item's type and kind: its name's, or the one read off the UI thread, never one read for another item.
     readonly property string type: (info.path === item.path && info.mime) || item.mime || ""
     readonly property string kind: (info.path === item.path && info.kind) || item.kind || ""
@@ -353,14 +356,14 @@ Rectangle {
             FactLabel { visible: facts.createdShown; text: qsTr("Created") }
             FactValue {
                 visible: facts.createdShown
-                text: pane.info.created ? Format.stamp(pane.info.created, translator.dateLocale) : ""
+                text: pane.info.created ? Format.stamp(pane.info.created, translator.dateLocale, pane.dateFormat) : ""
             }
             FactLabel { visible: !pane.pluginItem; text: pane.trashed || pane.noting ? qsTr("Deleted") : qsTr("Modified") }
             FactValue {
                 visible: !pane.pluginItem
                 text: {
                     const when = pane.trashed ? pane.info.deleted : pane.noting ? null : pane.item.modified
-                    return pane.hasItem && when ? Format.stamp(when, translator.dateLocale) : ""
+                    return pane.hasItem && when ? Format.stamp(when, translator.dateLocale, pane.dateFormat) : ""
                 }
             }
             // As ls writes them; Make Executable in the menu changes them. The

@@ -92,12 +92,17 @@ ApplicationWindow {
     // The list's dates with their time (Show time in the sort menu); on
     // unless folio.conf says dateTime=false.
     property bool dateTime: true
+    // How every file date is written: a Qt date format, its time then
+    // "HH:mm"; dateFormat= (empty) in folio.conf for the language's short
+    // form. dd.MM.yyyy is the Bosnian business standard (05.11.2026 15:11).
+    property string dateFormat: "dd.MM.yyyy"
 
     // Remembers the view between launches (~/.config/folio/folio.conf).
     Settings {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
         property alias dateTime: win.dateTime
+        property alias dateFormat: win.dateFormat
     }
 
     // Ctrl+Alt+N: a second pane on the right, starting where the active

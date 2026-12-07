@@ -312,6 +312,50 @@ private slots:
                  qPrintable(nowTimed + " / " + object->property("nowPlain").toString()));
     }
 
+    void formatWritesDatesInDateFormat()
+    {
+        // With a dateFormat (the window's, "dd.MM.yyyy" by default) every
+        // date is written in it, day and month padded, its time "HH:mm";
+        // without one, in the language's short form as upstream writes it.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nimport \"Format.js\" as Format\n"
+                          "QtObject {\n"
+                          "    property var changed: new Date(2026, 10, 5, 15, 11)\n"
+                          "    property var early: new Date(2026, 0, 2, 3, 4)\n"
+                          "    property var today: { const d = new Date(); d.setHours(9, 7, 0, 0); return d }\n"
+                          "    property string stamp: Format.stamp(changed, \"bs-BA\", \"dd.MM.yyyy\")\n"
+                          "    property string timed: Format.when(changed, \"bs-BA\", true, \"dd.MM.yyyy\")\n"
+                          "    property string plain: Format.when(changed, \"bs-BA\", false, \"dd.MM.yyyy\")\n"
+                          "    property string earlyStamp: Format.stamp(early, \"bs-BA\", \"dd.MM.yyyy\")\n"
+                          "    property string earlyPlain: Format.when(early, \"bs-BA\", false, \"dd.MM.yyyy\")\n"
+                          "    property string todayPlain: Format.when(today, \"bs-BA\", false, \"dd.MM.yyyy\")\n"
+                          "    property string localeStamp: Format.stamp(changed, \"bs-BA\", \"\")\n"
+                          "    property string localePlain: Format.when(changed, \"bs-BA\", false, \"\")\n"
+                          "    property string localeTimed: Format.when(changed, \"bs-BA\", true, \"\")\n"
+                          "}",
+                          QUrl::fromLocalFile(QFINDTESTDATA("../src/Format.js")));
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QCOMPARE(object->property("stamp").toString(), QStringLiteral("05.11.2026 15:11"));
+        QCOMPARE(object->property("timed").toString(), QStringLiteral("05.11.2026 15:11"));
+        QCOMPARE(object->property("plain").toString(), QStringLiteral("05.11.2026"));
+        QCOMPARE(object->property("earlyStamp").toString(), QStringLiteral("02.01.2026 03:04"));
+        QCOMPARE(object->property("earlyPlain").toString(), QStringLiteral("02.01.2026"));
+        QCOMPARE(object->property("todayPlain").toString(), QStringLiteral("09:07"));
+
+        const QLocale bosnian(QStringLiteral("bs_BA"));
+        const QDateTime changed(QDate(2026, 11, 5), QTime(15, 11));
+        const auto spaced = [](QString text) {
+            return text.replace(QChar(0x00a0), ' ').replace(QChar(0x202f), ' ');
+        };
+        QCOMPARE(object->property("localeStamp").toString(), spaced(bosnian.toString(changed, QLocale::ShortFormat)));
+        QCOMPARE(object->property("localeTimed").toString(), object->property("localeStamp").toString());
+        QCOMPARE(object->property("localePlain").toString(), spaced(bosnian.toString(changed.date(), QLocale::ShortFormat)));
+        QVERIFY2(object->property("localeStamp").toString() != QStringLiteral("05.11.2026 15:11"),
+                 qPrintable(object->property("localeStamp").toString()));
+    }
+
     void englishCatalogMatchesTheSources()
     {
         // en.json is the source translators work from: every text the
